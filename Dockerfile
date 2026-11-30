@@ -19,6 +19,7 @@ RUN apt-get update && apt-get install -y \
     make \
     && apt-get clean
 
+RUN mkdir -p /var/log/fai
 # Set the working directory to the repo so scripts can be called easily
 WORKDIR /opt/fai-cmds
 
