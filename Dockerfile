@@ -1,4 +1,4 @@
-FROM debian:trixie-slim
+FROM debian:trixie-20261123-slim
 
 # Prevent interactive prompts during package installation
 ENV DEBIAN_FRONTEND=noninteractive

@@ -22,6 +22,11 @@ MIRROR=$(BUILDDIR)/mirror
 LOCAL_MIRROR=
 -include local-mirror.mk
 
+IMAGE_TAG=trixie-fai-$(FAI_VERSION)
+DOCKER_IMAGE=slspeek/fai-builder:$(IMAGE_TAG)
+DOCKER_CMD=docker run --rm --privileged -it -v $(PWD)/build/fai-config:/srv/fai/config -v $(PWD):/opt/fai-cmds -v $(PWD)/../fai:/opt/fai -v $(PWD)/build/logs:/var/log/fai -v/tmp:/tmp $(DOCKER_IMAGE)
+export DOCKER_CMD
+
 .PHONY: clean init profiles
 
 .PRECIOUS: $(BUILDDIR)/live-%.iso-dirinstall $(BUILDDIR)/live-%.iso $(FAI_CD) $(FAI_CD_MIRROR) $(MIRROR)
@@ -32,19 +37,10 @@ clean:
 init:
 	sudo apt-get update
 	sudo apt-get install --yes \
-		extrepo \
 		virtinst \
 		virt-viewer \
-		reprepro \
 		squashfs-tools \
-		libvirt-daemon \
-		libgraph-perl
-	sudo extrepo enable fai
-	sudo apt-get update
-	sudo apt-get install --yes \
-		fai-client=$(FAI_VERSION) \
-		fai-server=$(FAI_VERSION)
-	sudo apt-mark hold fai-client fai-server
+		libvirt-daemon 
 
 profiles: $(FAI_CONFIG)
 	@get-profiles.sh $(FAI_CONFIG) | sort
@@ -64,7 +60,7 @@ $(MIRROR): $(FAI_CONFIG) $(FAI_ETC)
 		fi
 	done|tr '\n' ','|sed 's/,$$//')
 	echo "Mirroring classes: $$MIRROR_CLASSES"
-	fai-mirror -C$(FAI_ETC) -c$$MIRROR_CLASSES -v -GIm1 $(PWD)/$(MIRROR)
+	$(DOCKER_CMD) fai-mirror -C$(FAI_ETC) -c$$MIRROR_CLASSES -v -GIm1 $(PWD)/$(MIRROR)
 	touch $(MIRROR)
 
 $(FAI_CONFIG): $(shell find $(FAI_CONFIG_DIR) -type f)
@@ -75,11 +71,11 @@ $(FAI_CONFIG): $(shell find $(FAI_CONFIG_DIR) -type f)
 
 $(FAI_CD):  $(FAI_CONFIG) $(NFSROOT)
 	@echo "Creating FAI CD ISO..."
-	sudo fai-cd -f -C $(FAI_ETC) -M $(FAI_CD)
+	$(DOCKER_CMD) fai-cd -f -C $(FAI_ETC) -M $(FAI_CD)
 
 $(FAI_CD_MIRROR):  $(FAI_CONFIG) $(NFSROOT) $(MIRROR)
 	@echo "Creating FAI CD Mirror ISO..."
-	sudo fai-cd -f -C $(FAI_ETC) -m $(PWD)/$(MIRROR) $(FAI_CD_MIRROR)
+	$(DOCKER_CMD) fai-cd -f -C $(FAI_ETC) -m $(PWD)/$(MIRROR) $(FAI_CD_MIRROR)
 
 $(FAI_ETC): $(shell find $(FAI_ETC_BASE) -type f)
 	@echo "Copying FAI etc directory..."
@@ -92,15 +88,15 @@ $(FAI_ETC): $(shell find $(FAI_ETC_BASE) -type f)
 
 $(NFSROOT): $(FAI_ETC)
 	@echo "Make NFS root directory..."	
-	sudo fai-make-nfsroot -N -C $(FAI_ETC) -f
+	$(DOCKER_CMD) fai-make-nfsroot -N -C $(FAI_ETC) -f
 
 $(BUILDDIR)/live-%.iso-dirinstall: $(FAI_CONFIG) $(FAI_ETC) $(NFSROOT)
 	@echo "Performing $* dirinstall..."
-	dirinstall.sh "$*" DUTCH $(PWD)/$(FAI_CONFIG) $(FAI_ETC) $(BUILDDIR)
+	dirinstall.sh "$*" DUTCH $(FAI_CONFIG) $(FAI_ETC) $(BUILDDIR)
 
 $(BUILDDIR)/live-%.iso: $(BUILDDIR)/live-%.iso-dirinstall
 	@echo "Creating $* live ISO..."
-	create-live-iso.sh "$*" $(PWD)/$(FAI_CONFIG) $(FAI_ETC) $(BUILDDIR)
+	create-live-iso.sh "$*" $(FAI_ETC) $(BUILDDIR)
 
 test-$(BUILDDIR)/live-%.iso: $(BUILDDIR)/live-%.iso
 	@echo "Testing live-$*.iso"
