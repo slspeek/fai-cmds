@@ -20,6 +20,16 @@ RUN apt-get update && apt-get install -y \
     && apt-get clean
 
 RUN mkdir -p /var/log/fai
+
+COPY fai-etc-dir/nfsroot.conf /etc/fai
+
+COPY fai-etc-dir/NFSROOT /etc/fai
+
+COPY fai-etc-dir/nfsroot-hooks/01-verify-fai-version /etc/fai/nfsroot-hooks
+
+#COPY fai-etc-dir/apt/sources.list /etc/fai
+
+RUN fai-make-nfsroot -N -f
 # Set the working directory to the repo so scripts can be called easily
 WORKDIR /opt/fai-cmds
 
