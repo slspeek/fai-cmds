@@ -18,7 +18,7 @@ cl_for_profile="$(bin/get-classes-for-profile-name.sh $fai_config_dir "$profile_
 # Voeg daarna de standaardklassen toe die nodig zijn voor een live image.
 cl_unexpanded="$(echo "$cl_for_profile" |
   sed -e 's/INSTALL,//; s/DEBIAN_MIRROR,//; s/BTRFS_ONE,//; s/UNATTENDED_UPGRADES,//'),${language},DHCPC,TRIXIE64,AMD64,STANDARD,TRIXIE,LIVEISO,LAST"
-cl=$($DOCKER_CMD bin/fai-deps-wrapper.sh $fai_config_dir "$cl_unexpanded")
+cl=$(bin/fai-deps-wrapper.sh $fai_config_dir "$cl_unexpanded")
 if [ -z "$cl" ]; then
   echo "No classes found for profile: $profile_name"
   exit 1
@@ -27,7 +27,7 @@ hostname="live-${profile_name}"
 echo -e "Installing FAI configuration for $hostname with\nclasses: $cl"
 sudo rm -rf "${target_dir}"
 sudo mkdir -p "${target_dir}"
-if ! $DOCKER_CMD fai -v -C ${fai_etc} dirinstall -u $hostname -c $cl -s file:///srv/fai/config "${target_dir}"; then
+if ! sudo LC_ALL=C fai -v -C ${fai_etc} dirinstall -s file:///var/lib/fai/config -u $hostname -c $cl "${target_dir}"; then
   echo "FAI installation failed for profile: $profile_name"
   sudo cat /var/log/fai/live-${profile_name}/last/error.log
 

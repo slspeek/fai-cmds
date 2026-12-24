@@ -24,7 +24,7 @@ LOCAL_MIRROR=
 
 IMAGE_TAG=trixie-fai-$(FAI_VERSION)
 DOCKER_IMAGE=slspeek/fai-builder:$(IMAGE_TAG)
-DOCKER_CMD=docker run --rm --privileged -it -v $(PWD)/build/fai-config:/srv/fai/config -v $(PWD):/opt/fai-cmds -v $(PWD)/../fai:/opt/fai -v $(PWD)/build/logs:/var/log/fai -v/tmp:/tmp $(DOCKER_IMAGE)
+DOCKER_CMD=docker run --rm --privileged -it -v $(PWD)/build/fai-config:/var/lib/fai/config -v $(PWD):/opt/fai-cmds -v $(PWD)/../fai:/opt/fai -v $(PWD)/build/logs:/var/log/fai -v/tmp:/tmp $(DOCKER_IMAGE)
 export DOCKER_CMD
 
 .PHONY: clean init profiles
@@ -92,11 +92,11 @@ $(NFSROOT): $(FAI_ETC)
 
 $(BUILDDIR)/live-%.iso-dirinstall: $(FAI_CONFIG) $(FAI_ETC) $(NFSROOT)
 	@echo "Performing $* dirinstall..."
-	dirinstall.sh "$*" DUTCH $(FAI_CONFIG) $(FAI_ETC) $(BUILDDIR)
+	$(DOCKER_CMD) bin/dirinstall.sh "$*" DUTCH $(FAI_CONFIG) $(FAI_ETC) $(BUILDDIR)
 
 $(BUILDDIR)/live-%.iso: $(BUILDDIR)/live-%.iso-dirinstall
 	@echo "Creating $* live ISO..."
-	create-live-iso.sh "$*" $(FAI_ETC) $(BUILDDIR)
+	$(DOCKER_CMD) bash +x bin/create-live-iso.sh "$*" $(FAI_ETC) $(BUILDDIR)
 
 test-$(BUILDDIR)/live-%.iso: $(BUILDDIR)/live-%.iso
 	@echo "Testing live-$*.iso"

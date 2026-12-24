@@ -9,7 +9,7 @@ if [[ -z $fai_config || -z $name ]]; then
   exit 1
 fi
 
-if classes=$(get-profiles.sh "$fai_config" | grep "^$name:"); then
+if classes=$(bin/get-profiles.sh "$fai_config" | grep "^$name:"); then
   echo "$classes" | cut -d: -f2- | tr ' ' ','
 else
   echo "No profile found with name: $name" >&2
