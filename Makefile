@@ -24,8 +24,14 @@ LOCAL_MIRROR=
 
 IMAGE_TAG=trixie-fai-$(FAI_VERSION)
 DOCKER_IMAGE=slspeek/fai-builder:$(IMAGE_TAG)
-DOCKER_CMD=docker run --rm --privileged -it -v $(PWD)/build/fai-config:/var/lib/fai/config -v $(PWD):/opt/fai-cmds -v $(PWD)/../fai:/opt/fai -v $(PWD)/build/logs:/var/log/fai -v/tmp:/tmp $(DOCKER_IMAGE)
-export DOCKER_CMD
+DOCKER_CMD=docker run --rm --privileged -it \
+	-e FAI_CD_LIVE_OPTS=$(FAI_CD_LIVE_OPTS) \
+	-v $(PWD)/$(FAI_CONFIG):/var/lib/fai/config \
+	-v $(PWD)/$(MIRROR):/var/lib/fai/mirror \
+	-v $(PWD)/$(FAI_ETC):/etc/fai \
+	-v $(PWD):/opt/fai-cmds \
+	-v $(PWD)/build/logs:/var/log/fai \
+	-v/tmp:/tmp $(DOCKER_IMAGE)
 
 .PHONY: clean init profiles
 
@@ -60,8 +66,8 @@ $(MIRROR): $(FAI_CONFIG) $(FAI_ETC)
 		fi
 	done|tr '\n' ','|sed 's/,$$//')
 	echo "Mirroring classes: $$MIRROR_CLASSES"
-	$(DOCKER_CMD) fai-mirror -C$(FAI_ETC) -c$$MIRROR_CLASSES -v -GIm1 $(PWD)/$(MIRROR)
-	touch $(MIRROR)
+	$(DOCKER_CMD) fai-mirror -c$$MIRROR_CLASSES -v -GIm1 /var/lib/fai/mirror
+	sudo touch $(MIRROR)
 
 $(FAI_CONFIG): $(shell find $(FAI_CONFIG_DIR) -type f)
 	@mkdir -p $(BUILDDIR)
@@ -71,11 +77,11 @@ $(FAI_CONFIG): $(shell find $(FAI_CONFIG_DIR) -type f)
 
 $(FAI_CD):  $(FAI_CONFIG) $(NFSROOT)
 	@echo "Creating FAI CD ISO..."
-	$(DOCKER_CMD) fai-cd -f -C $(FAI_ETC) -M $(FAI_CD)
+	$(DOCKER_CMD) fai-cd -f -M $(FAI_CD)
 
 $(FAI_CD_MIRROR):  $(FAI_CONFIG) $(NFSROOT) $(MIRROR)
 	@echo "Creating FAI CD Mirror ISO..."
-	$(DOCKER_CMD) fai-cd -f -C $(FAI_ETC) -m $(PWD)/$(MIRROR) $(FAI_CD_MIRROR)
+	$(DOCKER_CMD) fai-cd -f -m /var/lib/fai/mirror $(FAI_CD_MIRROR)
 
 $(FAI_ETC): $(shell find $(FAI_ETC_BASE) -type f)
 	@echo "Copying FAI etc directory..."
@@ -88,15 +94,15 @@ $(FAI_ETC): $(shell find $(FAI_ETC_BASE) -type f)
 
 $(NFSROOT): $(FAI_ETC)
 	@echo "Make NFS root directory..."	
-	$(DOCKER_CMD) fai-make-nfsroot -N -C $(FAI_ETC) -f
+	$(DOCKER_CMD) fai-make-nfsroot -N -f
 
 $(BUILDDIR)/live-%.iso-dirinstall: $(FAI_CONFIG) $(FAI_ETC) $(NFSROOT)
 	@echo "Performing $* dirinstall..."
-	$(DOCKER_CMD) bin/dirinstall.sh "$*" DUTCH $(FAI_CONFIG) $(FAI_ETC) $(BUILDDIR)
+	$(DOCKER_CMD) bin/dirinstall.sh "$*" DUTCH $(FAI_CONFIG) $(BUILDDIR)
 
 $(BUILDDIR)/live-%.iso: $(BUILDDIR)/live-%.iso-dirinstall
 	@echo "Creating $* live ISO..."
-	$(DOCKER_CMD) bash +x bin/create-live-iso.sh "$*" $(FAI_ETC) $(BUILDDIR)
+	$(DOCKER_CMD) bin/create-live-iso.sh "$*" $(BUILDDIR)
 
 test-$(BUILDDIR)/live-%.iso: $(BUILDDIR)/live-%.iso
 	@echo "Testing live-$*.iso"

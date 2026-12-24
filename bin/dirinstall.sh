@@ -4,11 +4,10 @@ set -e
 profile_name=$1
 language=$2
 fai_config_dir=$3
-fai_etc=$4
-build_dir=$5
+build_dir=$4
 
-if [[ -z $profile_name || -z $language || -z $fai_config_dir || -z $fai_etc || -z $build_dir ]]; then
-  echo "Usage: $0 <profile_name> <language> <fai_config_dir> <fai_etc> <build_dir>"
+if [[ -z $profile_name || -z $language || -z $fai_config_dir || -z $build_dir ]]; then
+  echo "Usage: $0 <profile_name> <language> <fai_config_dir> <build_dir>"
   exit 1
 fi
 
@@ -27,7 +26,7 @@ hostname="live-${profile_name}"
 echo -e "Installing FAI configuration for $hostname with\nclasses: $cl"
 sudo rm -rf "${target_dir}"
 sudo mkdir -p "${target_dir}"
-if ! sudo LC_ALL=C fai -v -C ${fai_etc} dirinstall -s file:///var/lib/fai/config -u $hostname -c $cl "${target_dir}"; then
+if ! sudo LC_ALL=C fai -v dirinstall -s file:///var/lib/fai/config -u $hostname -c $cl "${target_dir}"; then
   echo "FAI installation failed for profile: $profile_name"
   sudo cat /var/log/fai/live-${profile_name}/last/error.log
 
